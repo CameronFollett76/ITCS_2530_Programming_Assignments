@@ -5,22 +5,49 @@
 #include <windows.h>
 using namespace std;
 
+const int MAX_SETS = 50;
+
+enum BuilderTier
+{
+	BEGINNER = 1,
+	INTERMEDIATE,
+	ADVANCED
+};
+
+// Struct grouping related LEGO set fields into one record
+struct LegoSet
+{
+	string name;
+	int number;
+	double price;
+};
+
 // Function Declarations
 void displayBanner();
 
-void collectInput(string& favoriteTheme, int& setsOwned, double& hoursPerWeek,char& addAnother, string& setName, 
-	int& setNumber, double& setPrice,int& totalSetsEntered, double& totalCollectionValue);
+// Collects and validates a single LegoSet entry
+void collectSetEntry(LegoSet& newSet);
 
-void calculateStatistics(int totalSetsEntered, double totalCollectionValue, double hoursPerWeek, double& averageSetPrice, double& hoursPerYear);
+void collectInput(string& favoriteTheme, int& setsOwned, double& hoursPerWeek, char& addAnother,
+	int& totalSetsEntered, double& totalCollectionValue, LegoSet sets[]);
+
+void calculateStatistics(int totalSetsEntered, double totalCollectionValue, double hoursPerWeek,
+	double& averageSetPrice, double& hoursPerYear, const LegoSet sets[]);
 
 void displayStatistics(int totalSetsEntered, double totalCollectionValue, double averageSetPrice);
 
 int displayMenu(double hoursPerWeek, int setsOwned, double hoursPerYear);
 
-void saveReport(string favoriteTheme, int setsOwned, double hoursPerWeek, double hoursPerYear, int totalSetsEntered, double totalCollectionValue,
-	double averageSetPrice);
+void displayTierRecommendation(BuilderTier tier, double hoursPerWeek, int setsOwned);
 
-void changeConsoleColor();
+int displayMenu(double hoursPerWeek, int setsOwned, double hoursPerYear,
+	string& favoriteTheme, char& addAnother, int& totalSetsEntered,
+	double& totalCollectionValue, double& averageSetPrice, LegoSet sets[]);
+
+void saveReport(string favoriteTheme, int setsOwned, double hoursPerWeek, double hoursPerYear,
+	int totalSetsEntered, double totalCollectionValue, double averageSetPrice, const LegoSet sets[]);
+
+void changeConsoleColor(int colorAttribute);
 
 int main()
 {
@@ -31,25 +58,24 @@ int main()
 	double hoursPerYear;
 	int menuChoice;
 	char addAnother;
-	string setName;
-	int setNumber;
-	double setPrice;
 	int totalSetsEntered = 0;
 	double totalCollectionValue = 0.0;
 	double averageSetPrice = 0.0;
+	LegoSet sets[MAX_SETS]; // Local array of LegoSet structs (replaces parallel arrays)
 
 	// Call color function to change color
-	changeConsoleColor();
+	changeConsoleColor(11);
 
 	// Call upon Welcome Banner Function
 	displayBanner();
 
 	// Collect user input & information
-	collectInput(favoriteTheme, setsOwned, hoursPerWeek, addAnother,setName, setNumber, setPrice, totalSetsEntered, totalCollectionValue);
+	collectInput(favoriteTheme, setsOwned, hoursPerWeek, addAnother, totalSetsEntered, totalCollectionValue,
+		sets);
 	// Calculate the average price of the LEGO sets entered.
 
 	// Calculate the collection statistics
-	calculateStatistics(totalSetsEntered, totalCollectionValue, hoursPerWeek, averageSetPrice, hoursPerYear);
+	calculateStatistics(totalSetsEntered, totalCollectionValue, hoursPerWeek, averageSetPrice, hoursPerYear, sets);
 
 	// Display the statistics
 	displayStatistics(totalSetsEntered, totalCollectionValue, averageSetPrice);
@@ -64,10 +90,19 @@ int main()
 	cout << "========================================" << endl;
 
 	// Save and Display the report
-	saveReport(favoriteTheme, setsOwned, hoursPerWeek, hoursPerYear, totalSetsEntered, totalCollectionValue, averageSetPrice);
+	saveReport(favoriteTheme, setsOwned, hoursPerWeek, hoursPerYear, totalSetsEntered, totalCollectionValue, averageSetPrice,
+		sets);
 
 	// Display Menu
-	menuChoice = displayMenu(hoursPerWeek, setsOwned, hoursPerYear);
+	do
+	{
+		menuChoice = displayMenu(hoursPerWeek, setsOwned, hoursPerYear,
+			favoriteTheme, addAnother, totalSetsEntered, totalCollectionValue, averageSetPrice,
+			sets);
+	} while (menuChoice != 4);
+
+	// Restore default console text color before exiting
+	changeConsoleColor(7);
 
 	return 0;
 }
@@ -76,14 +111,71 @@ int main()
 void displayBanner()
 {
 	// Display the welcome banner for the LEGO Builder Profile
-	cout << "Welcome to the LEGO Builder Profile!" << endl;
+	cout << "==================================================" << endl;
+	cout << "        WELCOME TO THE LEGO BUILDER PROFILE       " << endl;
+	cout << "==================================================" << endl;
 }
 
-void collectInput(string& favoriteTheme, int& setsOwned, double& hoursPerWeek,char& addAnother, string& setName, 
-	int& setNumber, double& setPrice,int& totalSetsEntered, double& totalCollectionValue)
+// Populates and validates a single LegoSet struct
+void collectSetEntry(LegoSet& newSet)
 {
-	cout << "What is your favorite LEGO theme or building style? (e.g., Star Wars, City, Custom Creations, etc.)" << endl;
-	getline(cin, favoriteTheme);
+	cout << "Enter the name of a LEGO set you own: ";
+	getline(cin, newSet.name);
+
+	while (newSet.name.empty())
+	{
+		cout << "Please enter a non-empty LEGO set name: ";
+		getline(cin, newSet.name);
+	}
+
+	cout << "Enter the set number for " << newSet.name << ": ";
+	cin >> newSet.number;
+
+	// Input validation for LEGO set number (must be greater than 0)
+	while (cin.fail() || newSet.number <= 0)
+	{
+		if (cin.fail())
+		{
+			cin.clear();
+			cin.ignore(200, '\n');
+		}
+
+		cout << "Please enter a valid LEGO set number (greater than 0): ";
+		cin >> newSet.number;
+	}
+
+	cout << "Enter the price of " << newSet.name << ": $";
+	cin >> newSet.price;
+
+	// Input validation for LEGO set price (must be 0 or more)
+	while (cin.fail() || newSet.price < 0)
+	{
+		if (cin.fail())
+		{
+			cin.clear();
+			cin.ignore(200, '\n');
+		}
+
+		cout << "Please enter a valid price (0 or more): $";
+		cin >> newSet.price;
+	}
+
+	// Display the information for the LEGO set just entered.
+	cout << endl;
+	cout << "LEGO Set Added!" << endl;
+	cout << "Set Name: " << newSet.name << endl;
+	cout << "Set Number: " << newSet.number << endl;
+	cout << fixed << setprecision(2);
+	cout << "Set Price : $" << newSet.price << endl;
+}
+
+void collectInput(string& favoriteTheme, int& setsOwned, double& hoursPerWeek, char& addAnother,
+	int& totalSetsEntered, double& totalCollectionValue, LegoSet sets[])
+{
+	if (favoriteTheme.empty())
+	{
+		cout << "What is your favorite LEGO theme or building style? (e.g., Star Wars, City, Custom Creations, etc.)" << endl;
+		getline(cin, favoriteTheme);
 
 	// Input validation for favorite LEGO theme
 	while (favoriteTheme.empty())
@@ -132,51 +224,19 @@ void collectInput(string& favoriteTheme, int& setsOwned, double& hoursPerWeek,ch
 	// Loop to allow the user to enter multiple LEGO sets
 	do
 	{
-		cout << "Enter the name of a LEGO set you own: ";
-		getline(cin, setName);
-
-		cout << "Enter the set number for " << setName << ": ";
-		cin >> setNumber;
-
-		// Input validation for LEGO set number (must be greater than 0)
-		while (cin.fail() || setNumber <= 0)
+		if (totalSetsEntered >= MAX_SETS)
 		{
-			if (cin.fail())
-			{
-				cin.clear();
-				cin.ignore(200, '\n');
-			}
-
-			cout << "Please enter a valid LEGO set number (greater than 0): ";
-			cin >> setNumber;
+			cout << "Maximum session set capacity (" << MAX_SETS << ") reached." << endl;
+			break;
 		}
 
-		cout << "Enter the price of " << setName << ": $";
-		cin >> setPrice;
+		// Local LegoSet instance filled by collectSetEntry and stored in sets[]
+		LegoSet currentSet;
+		collectSetEntry(currentSet);
 
-		// Input validation for LEGO set price (must be 0 or more)
-		while (cin.fail() || setPrice < 0)
-		{
-			if (cin.fail())
-			{
-				cin.clear();
-				cin.ignore(200, '\n');
-			}
-
-			cout << "Please enter a valid price (0 or more): $";
-			cin >> setPrice;
-		}
-
+		sets[totalSetsEntered] = currentSet;
 		totalSetsEntered++;
-		totalCollectionValue = totalCollectionValue + setPrice;
-
-		// Display the information for the LEGO set just entered.
-		cout << endl;
-		cout << "LEGO Set Added!" << endl;
-		cout << "Set Name: " << setName << endl;
-		cout << "Set Number: " << setNumber << endl;
-		cout << fixed << setprecision(2);
-		cout << "Set Price : $" << setPrice << endl;
+		totalCollectionValue = totalCollectionValue + currentSet.price;
 
 		// Ask the user if they want to add another LEGO set
 		cout << endl;
@@ -187,11 +247,18 @@ void collectInput(string& favoriteTheme, int& setsOwned, double& hoursPerWeek,ch
 }
 
 void calculateStatistics(int totalSetsEntered, double totalCollectionValue,
-	double hoursPerWeek, double& averageSetPrice, double& hoursPerYear)
+	double hoursPerWeek, double& averageSetPrice, double& hoursPerYear, const LegoSet sets[])
 {
+	// Sum prices directly from the LegoSet array to compute average set price
+	double sumFromStructs = 0.0;
+	for (int i = 0; i < totalSetsEntered; i++)
+	{
+		sumFromStructs += sets[i].price;
+	}
+
 	if (totalSetsEntered > 0)
 	{
-		averageSetPrice = totalCollectionValue / totalSetsEntered;
+		averageSetPrice = sumFromStructs / totalSetsEntered;
 	}
 
 	hoursPerYear = hoursPerWeek * 52;
@@ -221,6 +288,40 @@ void displayStatistics(int totalSetsEntered, double totalCollectionValue, double
 }
 
 int displayMenu(double hoursPerWeek, int setsOwned, double hoursPerYear)
+{
+	switch (tier)
+	{
+	case BEGINNER:
+		cout << "Recommended Level: Beginner" << endl;
+		if (hoursPerWeek < 3.0 || setsOwned < 5)
+		{
+			cout << "Recommendation: Aim for 2-3 building hours per week and start with smaller sets." << endl;
+		}
+		else
+		{
+			cout << "Recommendation: Maintain a steady weekly building schedule." << endl;
+		}
+		break;
+
+	case INTERMEDIATE:
+		cout << "Recommended Level: Intermediate" << endl;
+		cout << "Recommendation: Sort parts by element type and take on larger builds." << endl;
+		break;
+
+	case ADVANCED:
+		cout << "Recommended Level: Advanced" << endl;
+		cout << "Recommendation: Great stage for custom MOCs or modular display layouts." << endl;
+		break;
+
+	default:
+		cout << "Recommended Level: Beginner" << endl;
+		break;
+	}
+}
+
+int displayMenu(double hoursPerWeek, int setsOwned, double hoursPerYear,
+	string& favoriteTheme, char& addAnother, int& totalSetsEntered,
+	double& totalCollectionValue, double& averageSetPrice, LegoSet sets[])
 {
 	int menuChoice;
 
@@ -260,6 +361,15 @@ int displayMenu(double hoursPerWeek, int setsOwned, double hoursPerYear)
 		break;
 
 	case 3:
+		displayTierRecommendation(recommendedTier, hoursPerWeek, setsOwned);
+		collectInput(favoriteTheme, setsOwned, hoursPerWeek, addAnother,
+			totalSetsEntered, totalCollectionValue, sets);
+		calculateStatistics(totalSetsEntered, totalCollectionValue, hoursPerWeek, averageSetPrice, hoursPerYear, sets);
+		saveReport(favoriteTheme, setsOwned, hoursPerWeek, hoursPerYear, totalSetsEntered, totalCollectionValue, averageSetPrice,
+			sets);
+		break;
+
+	case 4:
 		cout << "Thank you for using the LEGO Builder Profile!" << endl;
 		break;
 
@@ -268,13 +378,11 @@ int displayMenu(double hoursPerWeek, int setsOwned, double hoursPerYear)
 	}
 
 	return menuChoice;
-
 }
 
 void saveReport(string favoriteTheme, int setsOwned, double hoursPerWeek, double hoursPerYear, int totalSetsEntered, double totalCollectionValue,
-	double averageSetPrice)
+	double averageSetPrice, const LegoSet sets[])
 {
-
 	//Output to a text file
 	ofstream reportFile("report.txt");
 
@@ -325,14 +433,35 @@ void saveReport(string favoriteTheme, int setsOwned, double hoursPerWeek, double
 	cout << "-------------------------------------------------------" << endl;
 	reportFile << "-------------------------------------------------------" << endl;
 
+	if (totalSetsEntered > 0)
+	{
+		cout << endl;
+		cout << left << setw(25) << "Set Name" << right << setw(12) << "Set #" << setw(18) << "Price" << endl;
+		cout << "-------------------------------------------------------" << endl;
+
+		reportFile << endl;
+		reportFile << left << setw(25) << "Set Name" << right << setw(12) << "Set #" << setw(18) << "Price" << endl;
+		reportFile << "-------------------------------------------------------" << endl;
+
+		// Print each LegoSet record from the struct array
+		for (int i = 0; i < totalSetsEntered; i++)
+		{
+			cout << left << setw(25) << sets[i].name << right << setw(12) << sets[i].number << setw(18) << sets[i].price << endl;
+			reportFile << left << setw(25) << sets[i].name << right << setw(12) << sets[i].number << setw(18) << sets[i].price << endl;
+		}
+
+		cout << "-------------------------------------------------------" << endl;
+		reportFile << "-------------------------------------------------------" << endl;
+	}
+
 	// Close the report file
 	reportFile.close();
 }
 
-void changeConsoleColor()
+void changeConsoleColor(int colorAttribute)
 {
 	HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
 
 	// Change the console text color
-	SetConsoleTextAttribute(hConsole, 11);
+	SetConsoleTextAttribute(hConsole, colorAttribute);
 }
